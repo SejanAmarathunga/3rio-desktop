@@ -127,6 +127,8 @@ pub fn run() {
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(380.0, 600.0)
                 .center()
+                // first open fills the whole screen
+                .maximized(true)
                 .visible(false)
                 // See-through window: the desktop behind 3rio shows softly blurred (Windows acrylic / Mac vibrancy).
                 .transparent(true)

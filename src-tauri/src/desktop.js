@@ -7,7 +7,10 @@
   window.__3rioDesk = true;
   window.__3RIO_DESKTOP = true;
   if (location.hostname !== '3rio.app') return;
-  document.documentElement.classList.add('desk', 'dglass');
+  // This script runs before the page exists, so <html> may not be there yet: wait for it (this was why 1.2.0 showed no buttons and no glass).
+  const mark = () => { const h = document.documentElement; if (!h) return false; h.classList.add('desk', 'dglass'); return true; };
+  if (!mark()) { const mo = new MutationObserver(() => { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
+  document.addEventListener('DOMContentLoaded', mark);
 
   // ---------- own window buttons (Windows / Linux): no system title bar ----------
   // The top 12 px is a drag strip; - / square / x sit in the top-right corner. X hides 3rio to the tray.
