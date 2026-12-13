@@ -7,7 +7,7 @@ use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::NewWindowResponse,
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Listener, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_notification::NotificationExt;
@@ -36,6 +36,31 @@ fn show_main(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+// The small always-on-top widget (approvals waiting, tasks due). Tray menu: "Mini widget" opens or closes it.
+fn toggle_mini(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("mini") {
+        let _ = w.close();
+        return;
+    }
+    let Ok(url) = "https://3rio.app/app?mini=1".parse::<Url>() else { return };
+    let (mut x, mut y) = (60.0, 60.0);
+    if let Some(m) = app.get_webview_window("main").and_then(|w| w.primary_monitor().ok().flatten()) {
+        let sc = m.scale_factor();
+        x = m.size().width as f64 / sc - 330.0;
+        y = m.size().height as f64 / sc - 380.0;
+    }
+    let _ = WebviewWindowBuilder::new(app, "mini", WebviewUrl::External(url))
+        .title("3rio mini")
+        .inner_size(310.0, 300.0)
+        .position(x, y)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .background_color(tauri::window::Color(11, 12, 10, 255))
+        .build();
 }
 
 async fn update(app: AppHandle, by_hand: bool) {
@@ -103,7 +128,9 @@ pub fn run() {
                 .min_inner_size(380.0, 600.0)
                 .center()
                 .visible(false)
-                .background_color(tauri::window::Color(8, 9, 10, 255))
+                // See-through window: the desktop behind 3rio shows softly blurred (Windows acrylic / Mac vibrancy).
+                .transparent(true)
+                .background_color(tauri::window::Color(0, 0, 0, 0))
                 .initialization_script(DESKTOP_JS)
                 .on_navigation(move |url| {
                     if inside_app(url) {
@@ -135,7 +162,28 @@ pub fn run() {
             {
                 win = win.user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15");
             }
+            // Windows and Linux: no grey/blue system title bar. 3rio draws its own - / square / x buttons (see desktop.js).
+            #[cfg(not(target_os = "macos"))]
+            {
+                win = win.decorations(false);
+            }
+            #[cfg(target_os = "windows")]
+            {
+                win = win.effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build());
+            }
+            #[cfg(target_os = "macos")]
+            {
+                win = win.effects(
+                    tauri::window::EffectsBuilder::new()
+                        .effect(tauri::window::Effect::UnderWindowBackground)
+                        .state(tauri::window::EffectState::FollowsWindowActiveState)
+                        .build(),
+                );
+            }
             let win = win.build()?;
+            // The mini widget's "Open 3rio" button asks the main window to come back.
+            let ev = handle.clone();
+            handle.listen("show-main", move |_| show_main(&ev));
             if !started_hidden {
                 let _ = win.show();
             }
@@ -150,11 +198,12 @@ pub fn run() {
                 app.autolaunch().is_enabled().unwrap_or(false),
                 None::<&str>,
             )?;
+            let mini_i = MenuItem::with_id(app, "mini", "Mini widget (always on top)", true, None::<&str>)?;
             let upd_i = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit 3rio", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
-            let menu = Menu::with_items(app, &[&open_i, &sep1, &start_i, &upd_i, &sep2, &quit_i])?;
+            let menu = Menu::with_items(app, &[&open_i, &mini_i, &sep1, &start_i, &upd_i, &sep2, &quit_i])?;
             let start_c = start_i.clone();
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -163,6 +212,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, e| match e.id().as_ref() {
                     "open" => show_main(app),
+                    "mini" => toggle_mini(app),
                     "autostart" => {
                         let al = app.autolaunch();
                         let on = al.is_enabled().unwrap_or(false);

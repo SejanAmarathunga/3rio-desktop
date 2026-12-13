@@ -7,7 +7,35 @@
   window.__3rioDesk = true;
   window.__3RIO_DESKTOP = true;
   if (location.hostname !== '3rio.app') return;
-  document.documentElement.classList.add('desk');
+  document.documentElement.classList.add('desk', 'dglass');
+
+  // ---------- own window buttons (Windows / Linux): no system title bar ----------
+  // The top 12 px is a drag strip; - / square / x sit in the top-right corner. X hides 3rio to the tray.
+  if (!/Mac/i.test(navigator.platform) && location.search.indexOf('mini=1') < 0) {
+    const WIN = () => { try { return T().window.getCurrentWindow(); } catch (e) { return null; } };
+    const build = () => {
+      if (document.getElementById('dk-wc') || !document.body) return;
+      const st = document.createElement('style');
+      st.textContent = '#dk-drag{position:fixed;top:0;left:0;right:140px;height:12px;z-index:2147483000}' +
+        '#dk-wc{position:fixed;top:0;right:0;z-index:2147483001;display:flex;height:28px;border-bottom-left-radius:12px;overflow:hidden;background:rgba(12,13,11,.78);box-shadow:0 1px 0 rgba(255,255,255,.06)}' +
+        '#dk-wc button{all:unset;box-sizing:border-box;width:46px;height:28px;display:grid;place-items:center;color:#E9E8DF;cursor:default}' +
+        '#dk-wc button:hover{background:rgba(255,255,255,.12)}#dk-wc button.x:hover{background:#C42B1C;color:#fff}' +
+        '#dk-wc button:focus-visible{outline:2px solid #B7CF67;outline-offset:-2px}#dk-wc svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.4}';
+      document.head.appendChild(st);
+      const d = document.createElement('div'); d.id = 'dk-drag'; d.setAttribute('data-tauri-drag-region', '');
+      const w = document.createElement('div'); w.id = 'dk-wc';
+      w.innerHTML = '<button type="button" data-w="min" aria-label="Minimise"><svg viewBox="0 0 11 11"><path d="M1 5.5h9"/></svg></button>' +
+        '<button type="button" data-w="max" aria-label="Maximise or restore"><svg viewBox="0 0 11 11"><rect x="1.2" y="1.2" width="8.6" height="8.6" rx="1"/></svg></button>' +
+        '<button type="button" class="x" data-w="close" aria-label="Hide to tray"><svg viewBox="0 0 11 11"><path d="M1.2 1.2l8.6 8.6M9.8 1.2l-8.6 8.6"/></svg></button>';
+      w.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const x = WIN(); if (!x) return;
+        try { if (b.dataset.w === 'min') x.minimize(); else if (b.dataset.w === 'max') x.toggleMaximize(); else x.close(); } catch (er) {}
+      });
+      document.body.appendChild(d); document.body.appendChild(w);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+  }
 
   const T = () => window.__TAURI__ || {};
   const notifyApi = () => (T().notification || null);
