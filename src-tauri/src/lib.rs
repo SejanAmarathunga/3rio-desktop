@@ -130,7 +130,7 @@ pub fn run() {
                 // first open fills the whole screen
                 .maximized(true)
                 .visible(false)
-                // See-through window: the desktop behind 3rio shows softly blurred (Windows blur / Mac vibrancy).
+                // See-through window: the desktop behind 3rio shows softly blurred (Windows acrylic / Mac vibrancy).
                 .transparent(true)
                 .background_color(tauri::window::Color(0, 0, 0, 0))
                 .initialization_script(DESKTOP_JS)
@@ -171,20 +171,14 @@ pub fn run() {
             }
             #[cfg(target_os = "windows")]
             {
-                // Acrylic can fall back to a solid fill when another monitor takes focus.
-                // Keep the transparent surface and use blur-behind without an activation state.
-                win = win.effects(
-                    tauri::window::EffectsBuilder::new()
-                        .effect(tauri::window::Effect::Blur)
-                        .build(),
-                );
+                win = win.effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build());
             }
             #[cfg(target_os = "macos")]
             {
                 win = win.effects(
                     tauri::window::EffectsBuilder::new()
                         .effect(tauri::window::Effect::UnderWindowBackground)
-                        .state(tauri::window::EffectState::Active)
+                        .state(tauri::window::EffectState::FollowsWindowActiveState)
                         .build(),
                 );
             }
