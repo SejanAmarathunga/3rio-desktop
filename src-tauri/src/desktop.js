@@ -10,7 +10,21 @@
   // This script runs before the page exists, so <html> may not be there yet: wait for it (this was why 1.2.0 showed no buttons and no glass).
   const mark = () => { const h = document.documentElement; if (!h) return false; h.classList.add('desk', 'dglass'); return true; };
   if (!mark()) { const mo = new MutationObserver(() => { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
-  document.addEventListener('DOMContentLoaded', mark);
+  document.addEventListener('DOMContentLoaded', () => {
+    mark();
+    if (location.pathname !== '/app' || new URLSearchParams(location.search).has('mini')) return;
+    const glass = document.createElement('style');
+    glass.id = 'light-desktop-acrylic';
+    glass.textContent = `
+      html.desk.dglass.light#ui#ui#ui body{background:rgba(250,248,240,.26)!important}
+      html.desk.dglass.light#ui #shell :is(.hv-head,.cv-hd,.mt-hd){
+        background:rgba(255,255,250,.76);border-radius:16px;padding:12px 16px;
+      }
+      html.desk.dglass.light#ui #shell :is(aside,.top){background:rgba(255,255,250,.70)!important}
+      html.desk.dglass.light#ui #mn .hv-grid .hv-card{--rio-pane:rgba(252,252,248,.79)}
+    `;
+    document.head.appendChild(glass);
+  });
 
   // ---------- own window buttons (Windows / Linux): no system title bar ----------
   // The top 12 px is a drag strip; - / square / x sit in the top-right corner. X hides 3rio to the tray.
