@@ -48,7 +48,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: '3rio v__VERSION__'
           releaseBody: 'Download 3rio for Windows (.exe) or Mac (.dmg) below.'
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }}

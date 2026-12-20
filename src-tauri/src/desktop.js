@@ -8,7 +8,8 @@
   window.__3RIO_DESKTOP = true;
   if (location.hostname !== '3rio.app') return;
   // This script runs before the page exists, so <html> may not be there yet: wait for it (this was why 1.2.0 showed no buttons and no glass).
-  const mark = () => { const h = document.documentElement; if (!h) return false; h.classList.add('desk', 'dglass'); return true; };
+  const glass = /Mac/i.test(navigator.platform); // Windows: solid window, no see-through glass (D01)
+  const mark = () => { const h = document.documentElement; if (!h) return false; h.classList.add('desk'); if (glass) h.classList.add('dglass'); return true; };
   if (!mark()) { const mo = new MutationObserver(() => { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
   document.addEventListener('DOMContentLoaded', () => {
     mark();

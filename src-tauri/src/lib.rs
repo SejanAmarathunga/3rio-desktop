@@ -130,9 +130,6 @@ pub fn run() {
                 // first open fills the whole screen
                 .maximized(true)
                 .visible(false)
-                // See-through window: the desktop behind 3rio shows softly blurred (Windows acrylic / Mac vibrancy).
-                .transparent(true)
-                .background_color(tauri::window::Color(0, 0, 0, 0))
                 .initialization_script(DESKTOP_JS)
                 .on_navigation(move |url| {
                     if inside_app(url) {
@@ -169,13 +166,16 @@ pub fn run() {
             {
                 win = win.decorations(false);
             }
-            #[cfg(target_os = "windows")]
+            // Windows: a normal solid window. The see-through acrylic window froze the whole app
+            // (even its own buttons) after switching back to it on Windows 11 (D01, 20 Dec 2026).
+            #[cfg(not(target_os = "macos"))]
             {
-                win = win.effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build());
+                win = win.background_color(tauri::window::Color(14, 15, 12, 255));
             }
+            // Mac: see-through window, the desktop behind 3rio shows softly blurred (vibrancy).
             #[cfg(target_os = "macos")]
             {
-                win = win.effects(
+                win = win.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0)).effects(
                     tauri::window::EffectsBuilder::new()
                         .effect(tauri::window::Effect::UnderWindowBackground)
                         .state(tauri::window::EffectState::FollowsWindowActiveState)
