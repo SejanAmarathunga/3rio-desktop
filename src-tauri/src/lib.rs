@@ -170,7 +170,7 @@ pub fn run() {
             // (even its own buttons) after switching back to it on Windows 11 (D01, 20 Dec 2026).
             #[cfg(not(target_os = "macos"))]
             {
-                win = win.background_color(tauri::window::Color(14, 15, 12, 255));
+                win = win.background_color(tauri::window::Color(0, 0, 0, 255));
             }
             // Mac: see-through window, the desktop behind 3rio shows softly blurred (vibrancy).
             #[cfg(target_os = "macos")]
