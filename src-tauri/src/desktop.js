@@ -61,24 +61,25 @@
   ['alert', 'confirm', 'prompt', 'print'].forEach(k => { const f = window[k]; if (typeof f !== 'function') return;
     const say = v => { try { T().event.emit('rio-busy', v); } catch (e) {} };
     window[k] = function () { say(true); try { return f.apply(window, arguments); } finally { say(false); } }; });
-  const notifyApi = () => (T().notification || null);
+  // The pop-ups go straight to the app itself. Never use the ready-made sendNotification here: it calls "new Notification",
+  // which is our own DeskNote below, which calls it again, without end. That was the freeze (found 28 Dec 2026).
+  const ask = (cmd, args) => { try { return window.__TAURI_INTERNALS__.invoke('plugin:notification|' + cmd, args); } catch (e) { return Promise.reject(e); } };
   const openUrl = u => { try { T().opener.openUrl(u); } catch (e) { location.href = u; } };
 
   // ---------- notifications ----------
   let allowed = null;
   async function canNotify() {
-    const n = notifyApi(); if (!n) return false;
     if (allowed === null) {
       try {
-        allowed = await n.isPermissionGranted();
-        if (!allowed) allowed = (await n.requestPermission()) === 'granted';
+        allowed = await ask('is_permission_granted') === true;
+        if (!allowed) allowed = (await ask('request_permission')) === 'granted';
       } catch (e) { allowed = false; }
     }
     return allowed;
   }
   async function show(title, body) {
     if (!(await canNotify())) return;
-    try { notifyApi().sendNotification({ title: String(title || '3rio'), body: String(body || '').slice(0, 200) }); } catch (e) {}
+    try { await ask('notify', { options: { title: String(title || '3rio'), body: String(body || '').slice(0, 200) } }); } catch (e) {}
   }
   // Web code that does "new Notification(...)" shows a real one.
   function DeskNote(title, opt) { show(title, opt && opt.body); }

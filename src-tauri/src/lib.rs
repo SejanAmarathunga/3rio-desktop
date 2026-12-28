@@ -144,7 +144,7 @@ pub fn run() {
                 .visible(false)
                 .initialization_script(DESKTOP_JS)
                 .on_navigation(move |url| {
-                    watch::new_page();
+                    watch::new_page(matches!(url.host_str(), Some("3rio.app") | Some("tauri.localhost")));
                     if inside_app(url) {
                         return true;
                     }

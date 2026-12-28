@@ -13,11 +13,13 @@ use tauri_plugin_notification::NotificationExt;
 const TICK: u64 = 5;
 const WAKE: u32 = 3;
 const AGAIN: u32 = 7;
+const NEVER: u32 = 18;
 const REST: u64 = 300;
 const PING: &str = "requestAnimationFrame(()=>{try{window.__TAURI__.event.emit('rio-pong')}catch(e){}})";
 
 static MISSED: AtomicU32 = AtomicU32::new(0);
 static ARMED: AtomicBool = AtomicBool::new(false);
+static OURS: AtomicBool = AtomicBool::new(false);
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -58,8 +60,17 @@ fn write(app: &AppHandle, name: &str, t: u64) {
     }
 }
 
-/// A new page is opening. The guard waits until this page has answered one time.
-pub fn new_page() {
+/// A page of 3rio that never answered at all, not even one time (90 seconds in front). It can be stuck from the start.
+pub fn decide_new(missed: u32, since_last_start: Option<u64>) -> Do {
+    match missed {
+        NEVER => decide(AGAIN, since_last_start),
+        _ => Do::Nothing,
+    }
+}
+
+/// A new page is opening. Pages of others (Google) can not answer, so only pages of 3rio count.
+pub fn new_page(ours: bool) {
+    OURS.store(ours, Relaxed);
     ARMED.store(false, Relaxed);
     MISSED.store(0, Relaxed);
 }
@@ -117,11 +128,12 @@ pub fn start(app: &AppHandle) {
                 continue;
             }
             let _ = win.eval(PING);
-            if !ARMED.load(Relaxed) {
+            let armed = ARMED.load(Relaxed);
+            if !armed && !OURS.load(Relaxed) {
                 continue;
             }
             // tell the Reports page of 3rio one time that this happened
-            if !told {
+            if armed && !told {
                 told = true;
                 if let Some(p) = note(&app, "frozen-tell") {
                     let _ = fs::remove_file(p);
@@ -133,7 +145,7 @@ pub fn start(app: &AppHandle) {
             }
             let missed = MISSED.fetch_add(1, Relaxed) + 1;
             let since = read(&app, "frozen-at").map(|t| now().saturating_sub(t));
-            match decide(missed, since) {
+            match if armed { decide(missed, since) } else { decide_new(missed, since) } {
                 Do::Nothing => {}
                 Do::Wake => {
                     let _ = win.as_ref().hide();
@@ -181,5 +193,13 @@ mod tests {
     fn never_in_circles() {
         assert_eq!(decide(AGAIN, Some(60)), Do::TellPerson);
         assert_eq!(decide(AGAIN + 1, Some(60)), Do::Nothing);
+    }
+    #[test]
+    fn a_page_that_never_answered() {
+        for n in 0..NEVER {
+            assert_eq!(decide_new(n, None), Do::Nothing);
+        }
+        assert_eq!(decide_new(NEVER, None), Do::StartAgain);
+        assert_eq!(decide_new(NEVER, Some(60)), Do::TellPerson);
     }
 }
