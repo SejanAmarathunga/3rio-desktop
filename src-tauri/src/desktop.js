@@ -56,6 +56,11 @@
   }
 
   const T = () => window.__TAURI__ || {};
+
+  // A question box or the print window holds the page on purpose. The guard of the app must know that, or it thinks 3rio is frozen.
+  ['alert', 'confirm', 'prompt', 'print'].forEach(k => { const f = window[k]; if (typeof f !== 'function') return;
+    const say = v => { try { T().event.emit('rio-busy', v); } catch (e) {} };
+    window[k] = function () { say(true); try { return f.apply(window, arguments); } finally { say(false); } }; });
   const notifyApi = () => (T().notification || null);
   const openUrl = u => { try { T().opener.openUrl(u); } catch (e) { location.href = u; } };
 

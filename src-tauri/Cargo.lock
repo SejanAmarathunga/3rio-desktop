@@ -4435,7 +4435,7 @@ dependencies = [
 
 [[package]]
 name = "trio-desktop"
-version = "1.2.5"
+version = "1.2.6"
 dependencies = [
  "serde_json",
  "tauri",
@@ -4447,6 +4447,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

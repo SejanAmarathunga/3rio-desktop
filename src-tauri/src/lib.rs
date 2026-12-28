@@ -1,5 +1,6 @@
 // 3rio desktop app: opens 3rio.app in its own window, lives in the tray,
 // keeps running in the background, shows real notifications and updates itself.
+mod watch;
 use std::time::Duration;
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -13,6 +14,12 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
+
+// Windows puts a covered window to sleep, and 3rio sometimes did not wake up again: the whole page stood still,
+// also its own buttons (28 Dec 2026, also with the solid window of 1.2.4). That is switched off here.
+// The first three names are the normal ones of Tauri. Every window of 3rio must use the same line.
+#[cfg(windows)]
+const BROWSER: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows";
 
 const DESKTOP_JS: &str = include_str!("desktop.js");
 
@@ -51,7 +58,8 @@ fn toggle_mini(app: &AppHandle) {
         x = m.size().width as f64 / sc - 330.0;
         y = m.size().height as f64 / sc - 380.0;
     }
-    let _ = WebviewWindowBuilder::new(app, "mini", WebviewUrl::External(url))
+    #[allow(unused_mut)]
+    let mut mini = WebviewWindowBuilder::new(app, "mini", WebviewUrl::External(url))
         .title("3rio mini")
         .inner_size(310.0, 300.0)
         .position(x, y)
@@ -59,8 +67,12 @@ fn toggle_mini(app: &AppHandle) {
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
-        .background_color(tauri::window::Color(11, 12, 10, 255))
-        .build();
+        .background_color(tauri::window::Color(11, 12, 10, 255));
+    #[cfg(windows)]
+    {
+        mini = mini.additional_browser_args(BROWSER);
+    }
+    let _ = mini.build();
 }
 
 async fn update(app: AppHandle, by_hand: bool) {
@@ -132,6 +144,7 @@ pub fn run() {
                 .visible(false)
                 .initialization_script(DESKTOP_JS)
                 .on_navigation(move |url| {
+                    watch::new_page();
                     if inside_app(url) {
                         return true;
                     }
@@ -182,11 +195,16 @@ pub fn run() {
                         .build(),
                 );
             }
+            #[cfg(windows)]
+            {
+                win = win.additional_browser_args(BROWSER);
+            }
             let win = win.build()?;
+            watch::start(&handle);
             // The mini widget's "Open 3rio" button asks the main window to come back.
             let ev = handle.clone();
             handle.listen("show-main", move |_| show_main(&ev));
-            if !started_hidden {
+            if watch::came_back(&handle) || !started_hidden {
                 let _ = win.show();
             }
 
@@ -202,10 +220,11 @@ pub fn run() {
             )?;
             let mini_i = MenuItem::with_id(app, "mini", "Mini widget (always on top)", true, None::<&str>)?;
             let upd_i = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
+            let again_i = MenuItem::with_id(app, "again", "Restart 3rio", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit 3rio", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
-            let menu = Menu::with_items(app, &[&open_i, &mini_i, &sep1, &start_i, &upd_i, &sep2, &quit_i])?;
+            let menu = Menu::with_items(app, &[&open_i, &mini_i, &sep1, &start_i, &upd_i, &sep2, &again_i, &quit_i])?;
             let start_c = start_i.clone();
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -225,6 +244,7 @@ pub fn run() {
                         let h = app.clone();
                         tauri::async_runtime::spawn(update(h, true));
                     }
+                    "again" => watch::start_again(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
